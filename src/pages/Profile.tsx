@@ -2,8 +2,46 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import styles from './Profile.module.css';
 import { useUserData, type Dog, type PastClass, type UserInfo } from '../context/UserDataContext';
-import { dogClassAPI, memberDogsAPI, membersAPI, signinAPI, userDataAPI, type ClassRate, type Member } from '../services/api';
+import { dogClassAPI, memberDogsAPI, membersAPI, signinAPI, userDataAPI, type ClassRate, type DogClass, type Member } from '../services/api';
 import ClassDetailsModal from '../components/ClassDetailsModal';
+
+const paymentMethodNames: { [key: number]: string } = {
+  1: 'PayPal',
+  2: 'Cash',
+  3: 'Check',
+  4: 'Instructor Perk',
+  7: 'Waitlist',
+};
+
+type PastClassWithDate = PastClass & { classDate: Date };
+
+const mapToPastClasses = (response: DogClass[], classRates: ClassRate[]): PastClassWithDate[] => {
+  return response.map((cls) => {
+    const classRate = classRates.find(rate => rate.Id == cls.Rate);
+    const signedUpAsMember = (cls as any).MemberYN === '1' || (cls as any).MemberYN === 'Y';
+    const classPrice = classRate ? (signedUpAsMember ? classRate.MemberRate : classRate.NonMemberRate) : '100.00'; // Default to 100.00 if not found
+    //TODO: add more properties to the DogClass interface instead of hacking this with any types
+    return {
+      id: cls.ID,
+      className: cls.Class,
+      instructor: cls.Instructors || 'N/A',
+      completedDate: cls.Start + ' ' + (cls.Session ? cls.Session.split('-')[0] : ''),
+      classDate: new Date(cls.Start + ' ' + (cls.Session ? cls.Session.split('-')[0] : '')),
+      dogName: cls.DogName || 'N/A',
+      enrollmentId: (cls as any).EnrollmentID,
+      sessionId: cls.ID,
+      paymentMethod: paymentMethodNames[(cls as any).PayMethod] || `Unknown (${(cls as any).PayMethod})`,
+      paidStatus: (cls as any).PaidYN === '1' || (cls as any).PaidYN === 'Y' || (cls as any).AmtPaid > 0 ? 'Paid' : 'Unpaid',
+      dogBreed: (cls as any).DogBreed || 'N/A',
+      dogAge: (cls as any).DogAge != null ? String((cls as any).DogAge) : 'N/A',
+      session: cls.Session || 'N/A',
+      day: (cls as any).Day || 'N/A',
+      time: (cls as any).Time || 'N/A',
+      room: (cls as any).Room || 'N/A',
+      cost: classPrice
+    }
+  });
+};
 
 export default function Profile() {
   const { classId, userId } = useParams();
@@ -23,8 +61,10 @@ export default function Profile() {
   });
 
   const [dogs, setDogs] = useState<Dog[]>([]);
-  const [pastClasses, setPastClasses] = useState<PastClass[]>([]);
+  const [pastClasses, setPastClasses] = useState<PastClassWithDate[]>([]);
   const [showUnpaidClasses, setShowUnpaidClasses] = useState(false);
+  const [archivedLoaded, setArchivedLoaded] = useState(false);
+  const [isLoadingArchived, setIsLoadingArchived] = useState(false);
   const [selectedClass, setSelectedClass] = useState<PastClass | null>(null);
   const [classRates, setClassRates] = useState<ClassRate[]>([]);
 
@@ -117,40 +157,8 @@ export default function Profile() {
       try {
         if (viewedUserId && (!isAdminView || userData?.isAdmin)) {
           const response = await dogClassAPI.getByUserId(viewedUserId);
-
-          const paymentMethodNames: { [key: number]: string } = {
-            1: 'PayPal',
-            2: 'Cash',
-            3: 'Check',
-            4: 'Instructor Perk',
-            7: 'Waitlist',
-          };
-
-          const pastClasses = response.map((cls)=>{
-            const classRate = classRates.find(rate => rate.Id == cls.Rate);
-            const signedUpAsMember = (cls as any).MemberYN === '1' || (cls as any).MemberYN === 'Y';
-            const classPrice = classRate ? (signedUpAsMember ? classRate.MemberRate : classRate.NonMemberRate) : '100.00'; // Default to 100.00 if not found
-            //TODO: add more properties to the DogClass interface instead of hacking this with any types
-            return {
-              id: cls.ID,
-              className: cls.Class,
-              instructor: cls.Instructors || 'N/A',
-              completedDate: cls.Start + ' ' + (cls.Session ? cls.Session.split('-')[0] : ''),
-              classDate: new Date(cls.Start + ' ' + (cls.Session ? cls.Session.split('-')[0] : '')),
-              dogName: cls.DogName || 'N/A',
-              enrollmentId: (cls as any).EnrollmentID,
-              sessionId: cls.ID,
-              paymentMethod: paymentMethodNames[(cls as any).PayMethod] || `Unknown (${(cls as any).PayMethod})`,
-              paidStatus: (cls as any).PaidYN === '1' || (cls as any).PaidYN === 'Y' || (cls as any).AmtPaid > 0 ? 'Paid' : 'Unpaid',
-              dogBreed: (cls as any).DogBreed || 'N/A',
-              dogAge: (cls as any).DogAge != null ? String((cls as any).DogAge) : 'N/A',
-              session: cls.Session || 'N/A',
-              day: (cls as any).Day || 'N/A',
-              time: (cls as any).Time || 'N/A',
-              room: (cls as any).Room || 'N/A',
-              cost: classPrice
-            }
-          }).sort((a, b) => b.classDate.getTime() - a.classDate.getTime()); // Sort by most recent
+          const pastClasses = mapToPastClasses(response, classRates)
+            .sort((a, b) => b.classDate.getTime() - a.classDate.getTime()); // Sort by most recent
           setPastClasses(pastClasses)
         }
       } catch (error) {
@@ -179,6 +187,23 @@ export default function Profile() {
         phone: userData.userInfo?.phone || '',
       };
   const isActiveMemberShown = isAdminView ? viewedMember?.isActiveMember : userData.isActiveMember;
+
+  const handleLoadOlderEnrollments = async () => {
+    if (!viewedUserId || isLoadingArchived) return;
+    setIsLoadingArchived(true);
+    try {
+      const response = await dogClassAPI.getArchivedByUserId(viewedUserId);
+      const archivedClasses = mapToPastClasses(response, classRates);
+      setPastClasses(prev =>
+        [...prev, ...archivedClasses].sort((a, b) => b.classDate.getTime() - a.classDate.getTime())
+      );
+      setArchivedLoaded(true);
+    } catch (error) {
+      console.error('Error fetching archived user classes:', error);
+    } finally {
+      setIsLoadingArchived(false);
+    }
+  };
 
   const handleAddDog = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -340,6 +365,10 @@ export default function Profile() {
               <Link to="/admin/payments" className={styles.adminLinkCard}>
                 <h3>💳 Manage Payments</h3>
                 <p>Look up enrollments by invoice number and review session enrollment and payment status.</p>
+              </Link>
+              <Link to="/admin/emailer" className={styles.adminLinkCard}>
+                <h3>📧 Email Members</h3>
+                <p>Send general updates, class updates, or payment reminders to groups of members.</p>
               </Link>
               {/* TODO: additional admin pages (class signups, etc.) */}
             </div>
@@ -576,6 +605,15 @@ export default function Profile() {
                   </button>
                 </div>
               ))
+            )}
+            {!archivedLoaded && (
+              <button
+                className={styles.expandButton}
+                disabled={isLoadingArchived}
+                onClick={handleLoadOlderEnrollments}
+              >
+                {isLoadingArchived ? 'Loading...' : 'View Older Enrollments'}
+              </button>
             )}
           </div>
         </section>

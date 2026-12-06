@@ -20,6 +20,7 @@ import MembersOnly from './pages/MembersOnly';
 import OfficersAndBoard from './pages/OfficersAndBoard';
 import MemberManagement from './pages/MemberManagement';
 import PaymentManagement from './pages/PaymentManagement';
+import EmailManagement from './pages/EmailManagement';
 import { UserDataProvider } from './context/UserDataContext';
 import './App.css';
 
@@ -56,6 +57,7 @@ function App() {
               <Route path="/officers-and-board" element={<OfficersAndBoard />} />
               <Route path="/admin/members" element={<MemberManagement />} />
               <Route path="/admin/payments" element={<PaymentManagement />} />
+              <Route path="/admin/emailer" element={<EmailManagement />} />
             </Routes>
           </main>
         </div>

@@ -134,6 +134,25 @@ router.get('/user/:userId', async (req: Request, res: Response) => {
   }
 });
 
+// Get archived (older) dog classes joined by a specific user
+router.get('/user/:userId/archived', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const query = `SELECT c.*, e.DogName, e.ID AS EnrollmentID, e.PayMethod, e.PaidYN, e.MemberYN,
+        e.DogBreed, e.DogAge, SUM(p.AmtPaid) AS AmtPaid
+        FROM KCTCSessiona c
+        INNER JOIN Enrollmenta e ON c.ID = e.SID
+        LEFT JOIN Paymenta p ON p.FamilyId = e.ID
+        WHERE e.PID = ? AND e.PayMethod != 7 AND e.PayMethod != 9
+        GROUP BY e.ID`;
+    const dogClasses = await pool.query(query, [userId]);
+    res.json(dogClasses);
+  } catch (error) {
+    console.error('Error fetching archived dog classes for user: ', error);
+    res.status(500).json({ error: 'Failed to fetch archived dog classes for user' });
+  }
+});
+
 // Get class rate data
 router.get('/rates', async (req: Request, res: Response) => {
   try {
@@ -315,6 +334,16 @@ router.post('/', async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to create event' });
   }
 });
+
+//TODO
+/**
+ * The instructor system is dumb
+ * Right now you have to type in the name and then find their id in a dropdown and put it in separetely
+ * This could be so much better
+ * Create a system where I query all the instructors from the database and put them in a dropdown to let them be chosen
+ * Then take that data to load the instructor field and the instructorIDs field
+ * That way it will still work the same but the UX will be better
+ */
 
 // Add a new class to the current session
 router.post('/classes', async (req: Request, res: Response) => {

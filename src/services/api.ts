@@ -94,6 +94,13 @@ export const dogClassAPI = {
     return data[0] as DogClass[];
   },
 
+  getArchivedByUserId: async (userId: number) => {
+    const response = await fetch(`${API_URL}/dog-classes/user/${userId}/archived`, fetchOptions);
+    if (!response.ok) throw new Error('Failed to fetch archived user dog classes');
+    const data = await response.json();
+    return data[0] as DogClass[];
+  },
+
   getSessionStatus: async () => {
     const response = await fetch(`${API_URL}/dog-classes/session-status`, fetchOptions);
     if (!response.ok) throw new Error('Failed to fetch session status');
@@ -379,6 +386,37 @@ export const membersAPI = {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Failed to add member');
     return data;
+  },
+};
+
+export type EmailRecipientGroup = 'active-members' | 'all-contacts' | 'class-enrollees' | 'unpaid-enrollees';
+
+export interface EmailRecipient {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export const emailerAPI = {
+  getRecipients: async (group: EmailRecipientGroup, classId?: number) => {
+    const params = new URLSearchParams({ group });
+    if (classId != null) params.set('classId', String(classId));
+    const response = await fetch(`${API_URL}/emailer/recipients?${params}`, fetchOptions);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Failed to fetch recipients');
+    return data.data as EmailRecipient[];
+  },
+
+  send: async (payload: { group: EmailRecipientGroup; classId?: number; subject: string; message: string }) => {
+    const response = await fetch(`${API_URL}/emailer/send`, {
+      ...fetchOptions,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Failed to send emails');
+    return data.data as { sentCount: number };
   },
 };
 
