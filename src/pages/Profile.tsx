@@ -4,6 +4,7 @@ import styles from './Profile.module.css';
 import { useUserData, type Dog, type PastClass, type UserInfo } from '../context/UserDataContext';
 import { dogClassAPI, memberDogsAPI, membersAPI, signinAPI, userDataAPI, type ClassRate, type DogClass, type Member } from '../services/api';
 import ClassDetailsModal from '../components/ClassDetailsModal';
+import { formatPhone } from '../utils/formatPhone';
 
 const paymentMethodNames: { [key: number]: string } = {
   1: 'PayPal',
@@ -275,7 +276,7 @@ export default function Profile() {
       firstName: userData?.firstName || '',
       lastName: userData?.username || '',
       email: userData?.email || '',
-      phone: userData?.userInfo?.phone || '',
+      phone: formatPhone(userData?.userInfo?.phone || ''),
     });
     setIsEditingInfo(true);
   };
@@ -435,7 +436,7 @@ export default function Profile() {
                     id="phone"
                     value={editInfoForm.phone}
                     onChange={(e) =>
-                      setEditInfoForm({ ...editInfoForm, phone: e.target.value })
+                      setEditInfoForm({ ...editInfoForm, phone: formatPhone(e.target.value) })
                     }
                     placeholder="Enter phone number"
                   />

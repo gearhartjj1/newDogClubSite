@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import styles from './ClassSignup.module.css';
 import { dogClassAPI, memberDogsAPI, type DogClass } from '../services/api';
 import { useUserData, type Dog } from '../context/UserDataContext';
+import { formatPhone } from '../utils/formatPhone';
 
 // Beta testing logger – prefixes all messages for easy filtering
 const betaLog = (action: string, details?: Record<string, unknown>) => {
@@ -81,7 +82,7 @@ export default function ClassSignup() {
     firstName: userData?.userInfo?.name?.split(' ')[0] || '',
     lastName: userData?.userInfo?.name?.split(' ')[1] || '',
     email: userData?.email || userData?.userInfo?.email || '',
-    phone: userData?.userInfo?.phone || '',
+    phone: formatPhone(userData?.userInfo?.phone || ''),
     dogName: '',
     dogBreed: '',
     dogAge: '',
@@ -107,7 +108,7 @@ export default function ClassSignup() {
 
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: type === 'checkbox' ? checked : name === 'phone' ? formatPhone(value) : value,
     }));
   };
 
