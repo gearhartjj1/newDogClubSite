@@ -6,10 +6,19 @@ const paymentMethodNames: { [key: number]: string } = {
       7: 'Waitlist',
     };
 
+// Normalize to a single absolute URL: Apple Mail won't open scheme-less/relative hrefs that other clients silently repair
+const getSiteUrl = (): string => {
+    const raw = process.env.CORS_ORIGIN || (process.env.NODE_ENV === 'production' ? process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173') || '';
+    let url = raw.split(',')[0].trim();
+    if (url && !/^https?:\/\//i.test(url)) {
+        url = `https://${url}`;
+    }
+    return url.replace(/\/+$/, '');
+};
+
 export const getEnrollmentEmail = (spotsOpen: boolean, forcedWaitlist: boolean, paymentMethod: number, req: any, newIdValue: string, newUserCreated: boolean, newUserPassword: string): string => {
     if (spotsOpen) {
-        const siteUrl = process.env.CORS_ORIGIN || (process.env.NODE_ENV === 'production' ? process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
-        const paymentLink = `${siteUrl}/profile/${newIdValue}`;
+        const paymentLink = `${getSiteUrl()}/profile/${newIdValue}`;
         const paymentMethodDisplay = paymentMethodNames[paymentMethod] || `Unknown (${paymentMethod})`;
         return `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
