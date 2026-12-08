@@ -3,6 +3,7 @@ import Navigation from './components/Navigation';
 import Sidebar from './components/Sidebar';
 import Home from './pages/Home';
 import Classes from './pages/Classes';
+import ClassDescriptions from './pages/ClassDescriptions';
 import AddClass from './pages/AddClass';
 import ClassSignup from './pages/ClassSignup';
 import Login from './pages/Login';
@@ -35,6 +36,7 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/classes" element={<Classes />} />
+              <Route path="/class-descriptions" element={<ClassDescriptions />} />
               <Route path="/classes/edit" element={<Classes editMode={true} />} />
               <Route path="/classes/add" element={<AddClass />} />
               <Route path="/classes/edit/:classId" element={<AddClass />} />

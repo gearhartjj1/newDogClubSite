@@ -30,7 +30,7 @@ export default function Navigation() {
           </li>
           <li>
             <Link to="/classes" onClick={() => setMobileMenuOpen(false)}>
-              Classes
+              Class Schedule
             </Link>
           </li>
           {userData ? (
